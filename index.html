@@ -87,13 +87,13 @@ const K={
  bed:{n:'la cama',w:108,d:198},night:{n:'el velador',w:42,d:40,h:58},desk:{n:'el escritorio',h:75},chair:{n:'la silla',w:44,d:48,h:98,soft:1},
  pig:{n:'el peluche grande',w:50,d:50,h:85,soft:1},guitar:{n:'la guitarra',w:35,d:14,h:108,soft:1},pillow:{n:'la almohada larga',w:29,d:11,h:118,soft:1},
  oldA:{n:'el librero de la ventana',w:60,d:28,h:185,old:1},oldB:{n:'el librero del clóset',w:60,d:28,h:185,old:1},
- tv:{n:'la TV',w:97,d:7,y0:122,h:56,wall:1},shelf:{n:'la repisa',w:65,d:20,y0:150,h:26,wall:1},virgin:{n:'el cuadro',w:24,d:3,y0:150,h:35,wall:1},
+ tv:{n:'la TV',w:94,d:7,y0:122,h:56,wall:1},shelf:{n:'la repisa',w:65,d:20,y0:150,h:26,wall:1},virgin:{n:'el cuadro',w:24,d:3,y0:150,h:35,wall:1},
  frame:{n:'el cuadro de logos',w:28,d:2,y0:150,h:45,wall:1},poster:{n:'el afiche',w:22,d:1,y0:115,h:40,wall:1},new:{n:'el librero nuevo'}};
 // Catálogo del modo libre
 const CAT=[
  {m:'esbelto',n:'Torre angosta',w:40},{m:'alto',n:'Alto de una columna',w:60},{m:'hondo',n:'Alto y profundo',w:60,d:35,x:'Con 35 cm de fondo caben dos filas de libros'},
  {m:'medio',n:'Alto mediano',w:80},{m:'ancho',n:'Alto de dos columnas',w:110},{m:'doble',n:'Pared de libros',w:150},{m:'muro',n:'Muro de libros',w:200},
- {m:'tv',n:'Rodea la TV',w:125,t:'tv'},{m:'bajo',n:'Bajo la ventana',w:120,h:80,low:1},{m:'bajo2',n:'Bajo la ventana, largo',w:160,h:80,low:1},
+ {m:'tv',n:'Rodea la TV',w:115,t:'tv'},{m:'bajo',n:'Bajo la ventana',w:120,h:80,low:1},{m:'bajo2',n:'Bajo la ventana, largo',w:160,h:80,low:1},
  {m:'aire',n:'Repisa alta de pared',w:75,d:30,y0:207,air:1},{m:'medida',n:'A la medida del hueco',w:0}];
 
 const S={o:4,c:'Roble',open:false,dims:true,m:{...DEF},free:null,sel:null};
@@ -114,7 +114,7 @@ window.claude?.hot?.snapshot?.(pack);
 
 const O=[
 {n:'Hoy',t:'Como está hoy',d:'Los dos libreros angostos, el escritorio en la esquina y la silla apretada entre la ventana y la cama. Sirve para comparar.'},
-{n:'Rodear la TV',t:'Librero alrededor de la TV',d:'No se mueve ningún mueble. El librero nuevo ocupa la pared de la TV, con repisas abajo y arriba, y se quedan los dos actuales. El paso al pie de la cama se hace más angosto.'},
+{n:'Rodear la TV',t:'Librero alrededor de la TV',d:'No se mueve ningún mueble. El librero nuevo ocupa la pared de la TV, con repisas abajo y arriba, y se quedan los dos actuales. Necesita un hueco atrás para los enchufes. El paso al pie de la cama se hace más angosto.'},
 {n:'Cama a la ventana',t:'Cama junto a la ventana',d:'La cama se arrima a la ventana y deja libre el centro del cuarto. El escritorio pasa al lado de la cabecera y hace de velador; el velador va a la esquina, al pie de la cama. El librero nuevo rodea la TV, que casi no se mueve. Sale el librero de la ventana.'},
 {n:'Junto al clóset',t:'Librero alto junto al clóset',d:'El cambio más pequeño. Un librero más alto y profundo reemplaza al que está junto al clóset, con una repisa que pasa por encima de la puerta. Se queda el de la ventana y el peluche grande va debajo de la TV.'},
 {n:'Cama al revés',t:'Cama al revés, junto a la ventana',d:'La cabecera pasa a la pared donde hoy está la TV, y al lado va el librero nuevo del piso al techo, al alcance de la mano desde la cama. La TV va sobre el escritorio, en la pared celeste, y se ve acostada. El velador queda al pie de la cama y sale el librero de la ventana.'},
@@ -126,16 +126,19 @@ const dim=i=>{const k=K[i.k],m=S.m;if(i.k==='desk')return{w:m.DL,d:m.DD,y0:0,h:7
 function put(k,r,u,off=0,ex={}){const i={k,r,x:0,z:0,...ex};i.id=k==='new'?'new-'+(i.m||'p')+(i.y0>100?'-a':''):k;const d=dim(i).d,{W,L}=S.m;
  if(r===0){i.x=u;i.z=off+d/2}else if(r===1){i.x=off+d/2;i.z=u}else if(r===2){i.x=u;i.z=L-off-d/2}else{i.x=W-off-d/2;i.z=u}return i}
 const std=(w,ex={})=>({w,d:S.m.BD,y0:0,h:S.m.H-3,t:'std',m:'p',...ex});
-const door=()=>({z:S.m.L-10,w:74});
+const door=()=>({z:S.m.L-3,w:74});
+// Interruptor de luz junto a la puerta: ningún librero lo puede tapar
+const lightZ=()=>{const d=door();return d.z-d.w-13};
+const coversSwitch=i=>wparts(i).some(p=>hit(p,[S.m.W-3,S.m.W,95,130,lightZ()-6,lightZ()+6]));
 
-function preset(o){const{W,L,H,CW,CD,DL,DD,BD}=S.m,dz=L-10,dw=74,e=W-dw-3,out=k=>({...put(k,0,60),out:true}),A=[];
+function preset(o){const{W,L,H,CW,CD,DL,DD,BD}=S.m,dw=74,e=W-dw-3,sw=lightZ()-7,out=k=>({...put(k,0,60),out:true}),A=[];
  if(o<2||o===3){
-  A.push(put('bed',1,107),put('night',1,182.5),put('desk',3,5+DL/2),put('chair',1,28,W-DD-44),put('guitar',0,117,3),put('pillow',0,79.5,3),put('oldA',0,30),put('tv',3,160),put('frame',3,36),put('poster',3,71),put('shelf',1,174),put('virgin',1,125));
+  A.push(put('bed',1,107),put('night',1,182.5),put('desk',3,5+DL/2),put('chair',1,28,W-DD-44),put('guitar',0,117,3),put('pillow',0,79.5,3),put('oldA',0,30),put('tv',3,152),put('frame',3,32),put('poster',3,63),put('shelf',1,174),put('virgin',1,125));
   if(o===3)A.push(put('pig',3,123,2),out('oldB'),put('new',2,(CW+e)/2,0,std(e-CW,{d:BD+10})),put('new',2,(e+W-1)/2,0,{w:W-1-e,d:BD+10,y0:207,h:H-210,t:'std',m:'p'}));
   else A.push(put('pig',2,CW+35,30),put('oldB',2,CW+30));
-  if(o===1){const a=DL+8,b=dz-dw-3;A.push(put('new',3,(a+b)/2,0,std(b-a,{t:'tv'})))}
- }else if(o===2)A.push(put('bed',1,55),put('desk',1,112+DL/2),put('chair',3,112+DL/2,W-DD-44),put('night',3,76),put('pig',3,27),put('guitar',0,W-68.5,3),out('pillow'),out('oldA'),put('oldB',2,CW+30),put('tv',3,(110+dz-dw-3)/2),put('shelf',1,157),put('virgin',1,95),put('frame',1,25),put('poster',1,60),put('new',3,(110+dz-dw-3)/2,0,std(dz-dw-113,{t:'tv'})));
- else if(o===4)A.push(put('bed',3,55),put('desk',1,112+DL/2),put('chair',3,112+DL/2,W-DD-44),put('night',1,76),put('pig',1,27),put('guitar',0,68.5,3),out('pillow'),out('oldA'),put('oldB',2,CW+30),put('tv',1,157),put('shelf',3,70),put('virgin',3,20),put('frame',1,25),put('poster',1,60),put('new',3,(110+dz-dw-3)/2,0,std(dz-dw-113)));
+  if(o===1){const a=DL+8,b=sw;A.push(put('new',3,(a+b)/2,0,std(b-a,{t:'tv'})))}
+ }else if(o===2)A.push(put('bed',1,55),put('desk',1,112+DL/2),put('chair',3,112+DL/2,W-DD-44),put('night',3,76),put('pig',3,27),put('guitar',0,W-68.5,3),out('pillow'),out('oldA'),put('oldB',2,CW+30),put('tv',3,(98+sw)/2),put('shelf',1,157),put('virgin',1,95),put('frame',1,25),put('poster',1,60),put('new',3,(98+sw)/2,0,std(sw-98,{t:'tv'})));
+ else if(o===4)A.push(put('bed',3,55),put('desk',1,112+DL/2),put('chair',3,112+DL/2,W-DD-44),put('night',1,76),put('pig',1,27),put('guitar',0,68.5,3),out('pillow'),out('oldA'),put('oldB',2,CW+30),put('tv',1,157),put('shelf',3,70),put('virgin',3,20),put('frame',1,25),put('poster',1,60),put('new',3,(110+sw)/2,0,std(sw-110)));
  else A.push(put('bed',2,W-54,L-200),put('night',3,161,110),put('desk',0,W-109-DL/2),put('chair',2,W-109-DL/2,L-DD-44),put('pig',1,27,1),put('guitar',0,68.5,3),out('pillow'),out('oldA'),put('oldB',2,CW+30),put('tv',1,105),put('shelf',3,60),put('virgin',3,110),put('frame',3,140),put('poster',3,170),put('new',1,128,0,std(150,{t:'tv'})));
  return A}
 
@@ -204,6 +207,7 @@ function checks(I){const r=[],m=S.m,go=walk(I),W=v=>v>=70?'70 cm o más':v<20?'N
  add(bad.length?'Puertas del clóset: una choca con '+bad[0].hit:'Las 3 puertas del clóset',bad.length?'Abre '+bad[0].max+'°':'Abren bien',bad.length?(bad[0].max>=70?'j':'x'):'');
  const q=L[3];add(q.max<86?'Puerta del cuarto: choca con '+q.hit:'Puerta del cuarto',q.max<86?'Abre '+q.max+'°':'Abre bien',q.max<70?'x':q.max<86?'j':'');
  const cw=I.filter(i=>!i.out&&coversWindow(i));add(cw.length?'Ventana: la tapa '+K[cw[0].k].n:'Ventana',cw.length?'Tapada':'Libre',cw.length?'x':'');
+ const cs=I.filter(i=>!i.out&&coversSwitch(i));add(cs.length?'Interruptor de luz: lo tapa '+K[cs[0].k].n:'Interruptor de luz',cs.length?'Tapado':'Libre',cs.length?'x':'');
  if(b)for(const i of N)if(i.y0>100&&hit([...foot(b).slice(0,2),0,300,...foot(b).slice(2)],wparts(i)[0]))add('Repisa con libros sobre la cama: puede caer en un temblor','Evitar','x');
  I.forEach((i,n)=>{if(i.out)return;const w=clash(i,I.slice(0,n));if(w)add(`Con estas medidas chocan ${K[i.k].n} y ${w}`,'No cabe','x')});
  for(const i of N){const s=dim(i);add(i.y0>100?'Repisa alta (ancho × fondo × alto)':'Librero nuevo (ancho × fondo × alto)',`${Math.round(s.w)} × ${s.d} × ${Math.round(s.h)} cm`,'')}
@@ -214,7 +218,7 @@ function checks(I){const r=[],m=S.m,go=walk(I),W=v=>v>=70?'70 cm o más':v<20?'N
 /* Buscar sitio */
 function spec(c,w){const{H,BD}=S.m,y0=c.y0||0;return{m:c.m,t:c.t||'std',w:w||c.w,d:c.d||BD,y0,h:c.h?Math.min(c.h,H-3):H-3-y0}}
 function find(c,I,w){const s=spec(c,w),rest=I.filter(i=>i.id!=='new-'+c.m&&i.id!=='new-'+c.m+'-a');if(s.h<18)return null;let best=null,bs=-1;
- const tryAt=(r,u)=>{const i=put('new',r,u,0,s);if(clash(i,rest)||coversWindow(i))return;let f=0;if(!c.air){f=frontFree(i,rest);if(f<(c.low?30:50))return}
+ const tryAt=(r,u)=>{const i=put('new',r,u,0,s);if(clash(i,rest)||coversWindow(i)||coversSwitch(i))return;let f=0;if(!c.air){f=frontFree(i,rest);if(f<(c.low?30:50))return}
   else{const b=rest.find(j=>j.k==='bed'&&!j.out);if(b&&hit([...foot(b).slice(0,2),0,300,...foot(b).slice(2)],wparts(i)[0]))return}
   if(blocksDoor(i))return;const l=wallLen(r),v=f-.05*Math.min(u-s.w/2,l-u-s.w/2);if(!best||v>bs){best=i;bs=v}};
  if(c.t==='tv'){const t=rest.find(i=>i.k==='tv'&&!i.out);if(!t)return null;const u=t.r%2?t.z:t.x;for(let k=0;k<=10;k+=2){tryAt(t.r,u+k);tryAt(t.r,u-k)}return best}
@@ -273,6 +277,7 @@ function build(){I=items();if(!R)return;const{W,L,H,CW,CD}=S.m,cf=L-CD;
  const line=(st,c)=>{for(let x=st;x<W;x+=st)box(x-.3,x+.3,0,.1,0,L,c);for(let z=st;z<L;z+=st)box(0,W,0,.1,z-.3,z+.3,c)};
  if(S.o===FREE){const p=[],q=[];for(let x=10;x<W;x+=10)(x%50?p:q).push(x,.2,0,x,.2,L);for(let z=10;z<L;z+=10)(z%50?p:q).push(0,.2,z,W,.2,z);for(const[v,c]of[[p,'#ab9c80'],[q,'#3d3428']]){const e=new THREE.BufferGeometry();e.setAttribute('position',new THREE.Float32BufferAttribute(v,3));root.add(new THREE.LineSegments(e,new THREE.LineBasicMaterial({color:new THREE.Color(c).convertSRGBToLinear()})))}}else line(45,'#b8a88c');
  const w1=W-30;box(62,w1,85,H-8,.3,2,'#0878ad',walls.v);for(let i=1;i<5;i++)box(62,w1,85+i*(H-93)/5-.6,85+i*(H-93)/5+.6,2,3,'#055a84',walls.v);
+ {const z=lightZ();box(W-1.5,W,106,119,z-4,z+4,'#ffffff',walls.t);box(W-2,W-1.5,110,115,z-2,z+2,'#d5d5d5',walls.t);for(const k of[118,136])box(W-1.5,W,100,108,k,k+12,'#ffffff',walls.t)}
  box(0,CW,0,H-1,cf+2,L-.5,'#2b2422');box(0,CW,H-26,H-1,cf,cf+2,'#2b2422');
  for(const f of leaves(I)){const g=new THREE.Group();g.position.set(f.x,0,f.z);const h=f.room?203:H-28;box(.4,f.w-.4,1,h,-1.3,1.3,f.room?'#4b413c':'#3a302d',g);
   for(const s of[-1,1])if(f.room)ball(f.w-7,98,s*4,3,'#c9c9c9',g);else box(f.w-6,f.w-4.5,88,110,s>0?1.3:-4,s>0?4:-1.3,'#c9c9c9',g);root.add(g);doors.push([g,f])}
@@ -318,7 +323,7 @@ const ORDER=['pig','guitar','pillow','frame','poster','virgin','shelf','oldA','o
 function blocker(c,w){for(const k of ORDER){if(c.t==='tv'&&k==='tv')continue;const rest=S.free.filter(i=>i.k!==k);if(rest.length<S.free.length&&S.free.some(i=>i.k===k&&!i.out)&&find(c,rest,w))return` Cabe si mueves o sacas ${K[k].n}.`}return''}
 function catalog(){const tall=widest({m:'x',n:''},S.free),low=widest({m:'x',h:80,low:1},S.free);
  $('cat').innerHTML=CAT.map(c=>{const i=S.free.find(i=>i.m===c.m),w=c.m==='medida'?tall:c.w,ok=i||(w>=30&&find(c,S.free,w)),s=i||spec(c,w||30),mt=ok?num(capOf({...s,k:'new',id:'x'})):'';let why='';
-  if(!ok){if(c.t==='tv')why=S.free.some(i=>i.k==='tv'&&!i.out)?'Necesita 125 cm de pared libre alrededor de la TV y 50 cm al frente.':'Pon la TV en una pared para usarlo.';else if(c.air)why=S.m.H<228?'El techo es muy bajo.':'Necesita 75 cm de pared libre arriba, fuera de la ventana y la cama.';else if(c.m==='medida')why='No queda ningún hueco útil.';
+  if(!ok){if(c.t==='tv')why=S.free.some(i=>i.k==='tv'&&!i.out)?'Necesita 115 cm de pared libre alrededor de la TV y 50 cm al frente.':'Pon la TV en una pared para usarlo.';else if(c.air)why=S.m.H<228?'El techo es muy bajo.':'Necesita 75 cm de pared libre arriba, fuera de la ventana y la cama.';else if(c.m==='medida')why='No queda ningún hueco útil.';
    else{const M=c.low?low:tall;why=`Necesita ${c.w} cm de pared libre y ${c.low?30:50} al frente. `+(M<c.w?(M?`Tu hueco más grande tiene ${M} cm.`:''):`Le falta fondo: ocupa ${c.d||S.m.BD} cm.`)}}
   if(!ok)why+=blocker(c,w>=30?w:40);
   return`<div class="${i?'put':ok?'':'lock'}"><b>${c.n}</b><span>${ok?`${Math.round(s.w)} × ${s.d} × ${Math.round(s.h)} cm, ${mt} m de libros.${c.x?' '+c.x+'.':''}`:why}</span>${ok?`<button id="n${c.m}" data-m="${c.m}">${i?'Quitar':'Poner'}</button>`:''}</div>`}).join('');
