@@ -107,7 +107,15 @@ function cleanItems(a){if(!Array.isArray(a)||a.length>30)return null;const seen=
 const load=d=>{if(!d)return;if(COL[d.c])S.c=d.c;for(const f of F){const v=+d.m?.[f[0]];if(v>=f[3]&&v<=f[4])S.m[f[0]]=v}const fr=cleanItems(d.free);if(fr)S.free=fr;if(Number.isInteger(d.o)&&d.o>=0&&d.o<=FREE)S.o=d.o};
 try{load(JSON.parse(localStorage.getItem(KEY)))}catch(e){}
 load(window.claude?.hot?.data);
-try{const h=location.hash;if(h.startsWith('#d-')){load(JSON.parse(atob(h.slice(3).replace(/_/g,'/').replace(/-/g,'+'))));if(S.free)S.o=FREE;history.replaceState(null,'',location.pathname+location.search)}}catch(e){}
+/* Enlace compacto (#e-): números de 2 bytes con un decimal. No cambiar el orden de estas listas: rompería enlaces ya enviados */
+const KS=['bed','night','desk','chair','pig','guitar','pillow','oldA','oldB','tv','shelf','virgin','frame','poster','new'],MS=['esbelto','alto','hondo','medio','ancho','doble','muro','tv','bajo','bajo2','aire','medida','p'],CS=['Roble','Nogal','Negro','Blanco'],FS=['W','L','H','CW','CD','DL','DD','BD'];
+function encode(){const b=[CS.indexOf(S.c)],n=v=>{const k=Math.round(v*10)+1000;b.push(k>>8,k&255)};FS.forEach(k=>n(S.m[k]));
+ for(const i of S.free){b.push(KS.indexOf(i.k)|i.r<<4|(i.out?64:0));n(i.x);n(i.z);if(i.k==='new'){b.push(MS.indexOf(i.m)|(i.t==='tv'?16:0));n(i.w);n(i.d);n(i.y0);n(i.h)}}
+ return btoa(String.fromCharCode(...b)).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'')}
+function decode(t){const b=atob(t.replace(/_/g,'/').replace(/-/g,'+'));let p=0;const u=()=>{if(p>=b.length)throw Error('enlace cortado');return b.charCodeAt(p++)},n=()=>(u()*256+u()-1000)/10,d={c:CS[u()],m:{},free:[]};FS.forEach(k=>d.m[k]=n());
+ while(p<b.length){const h=u(),i={k:KS[h&15],r:h>>4&3,out:!!(h&64),x:n(),z:n()};if(i.k==='new'){const m=u();i.m=MS[m&15];i.t=m&16?'tv':'std';i.w=n();i.d=n();i.y0=n();i.h=n()}d.free.push(i)}return d}
+let badLink=false;
+try{const h=location.hash;if(/^#[de]-/.test(h)){badLink=true;const d=h[1]==='e'?decode(h.slice(3)):JSON.parse(atob(h.slice(3).replace(/_/g,'/').replace(/-/g,'+')));load(d);badLink=!cleanItems(d.free);if(!badLink)S.o=FREE;history.replaceState(null,'',location.pathname+location.search)}}catch(e){}
 const pack=()=>({o:S.o,c:S.c,m:S.m,free:S.free});
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(pack()))}catch(e){}};
 window.claude?.hot?.snapshot?.(pack);
@@ -342,9 +350,16 @@ function ui(){const f=S.o===FREE;
 $('tabs').onclick=e=>{const b=e.target.closest('button');if(!b)return;const n=+b.dataset.i;if(n===FREE&&!S.free)return startFree(S.o===FREE?0:S.o);S.o=n;S.sel=null;go();view(n===FREE?1:0);$('o'+n).focus()};
 $('cols').onclick=e=>{const b=e.target.closest('button');if(b){S.c=b.dataset.c;go();$('c'+S.c).focus()}};
 $('tools').onclick=e=>{const a=e.target.id;if(a==='edit')startFree(S.o);if(a==='undo'&&undo.length){S.free=JSON.parse(undo.pop());S.sel=null;go()}
- if(a==='link'){const u=location.href.split('#')[0]+'#d-'+btoa(JSON.stringify({c:S.c,m:S.m,free:S.free.map(i=>({...i,x:+i.x.toFixed(1),z:+i.z.toFixed(1),id:undefined}))})).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
-  const ok=()=>say('Enlace copiado. Quien lo abra verá este diseño.'),no=()=>{let t=$('share');if(!t){t=document.createElement('input');t.id='share';t.readOnly=true;t.setAttribute('aria-label','Enlace del diseño');$('tools').append(t)}t.value=u;t.select();say('Copia el enlace que aparece en el panel.')};
-  try{navigator.clipboard.writeText(u).then(ok,no)}catch(x){no()}}};
+ if(a==='link')share()};
+// Acorta con is.gd; si no responde, usa el enlace completo
+async function shorten(u){try{const c=new AbortController(),t=setTimeout(()=>c.abort(),6000),r=await fetch('https://is.gd/create.php?format=json&url='+encodeURIComponent(u),{signal:c.signal,credentials:'omit',referrerPolicy:'no-referrer'}),j=await r.json();clearTimeout(t);if(/^https:\/\/is\.gd\/\w+$/.test(j.shorturl))return j.shorturl}catch(e){}return u}
+async function share(){const b=$('link');b.disabled=true;b.textContent='Creando enlace…';
+ const p=shorten(location.href.split('#')[0]+'#e-'+encode());let ok=false;
+ try{if(window.ClipboardItem){await navigator.clipboard.write([new ClipboardItem({'text/plain':p.then(u=>new Blob([u],{type:'text/plain'}))})]);ok=true}}catch(e){}
+ const u=await p;if(!ok)try{await navigator.clipboard.writeText(u);ok=true}catch(e){}
+ const n=$('link');if(!n)return;n.disabled=false;n.textContent='Copiar enlace de mi diseño';
+ let t=$('share');if(!t){t=document.createElement('input');t.id='share';t.readOnly=true;t.setAttribute('aria-label','Enlace del diseño');n.after(t)}t.value=u;if(!ok)t.select();
+ say(ok?'Enlace copiado. Si cambias algo, crea otro.':'Copia el enlace que aparece en el panel.')}
 $('tools').onchange=e=>{if(e.target.id==='from'&&e.target.value!=='')startFree(+e.target.value)};
 $('cat').onclick=e=>{const m=e.target.dataset?.m;if(!m)return;const c=CAT.find(c=>c.m===m);if(S.free.some(i=>i.m===m)){keep();S.free=S.free.filter(i=>i.m!==m);S.sel=null;return go()}
  const i=find(c,S.free,m==='medida'?widest({m:'x'},S.free):c.w);if(!i)return;keep();S.free=[...S.free,i];S.sel=i.id;go();if(innerWidth<821)$('stage').scrollIntoView({behavior:reduce?'auto':'smooth',block:'start'});say(nameOf(i)+' puesto. Arrástralo si lo quieres en otro lado.')};
@@ -390,6 +405,6 @@ try{
  $('stage').prepend(R.domElement);scene=new THREE.Scene();scene.background=new THREE.Color('#dff1f4').convertSRGBToLinear();cam=new THREE.PerspectiveCamera(42,1,10,4000);
  scene.add(new THREE.HemisphereLight('#ffffff','#b9a98f',.95));const s=new THREE.DirectionalLight('#fff4e2',.75);s.position.set(60,620,330);s.target.position.set(150,0,150);s.castShadow=true;s.shadow.mapSize.set(2048,2048);s.shadow.bias=-.0008;s.shadow.normalBias=1;Object.assign(s.shadow.camera,{left:-350,right:350,top:350,bottom:-350,far:1200});scene.add(s,s.target);
  ctl=new THREE.OrbitControls(cam,R.domElement);ctl.maxPolarAngle=1.54;ctl.minDistance=140;ctl.maxDistance=1300;ctl.addEventListener('change',()=>need=true);
- size();build();dragging();view(S.o===FREE?1:0);let first=true;const ro=new ResizeObserver(()=>{size();if(first){first=false;view(S.o===FREE?1:0)}});ro.observe($('stage'));$('wait').remove();frame();
+ size();build();dragging();view(S.o===FREE?1:0);let first=true;const ro=new ResizeObserver(()=>{size();if(first){first=false;view(S.o===FREE?1:0)}});ro.observe($('stage'));$('wait').remove();frame();if(badLink)say('Ese enlace está incompleto. Pide que te lo envíen otra vez.');
 }catch(e){console.error(e);$('wait').textContent='No se pudo abrir el 3D en este navegador. Prueba con Chrome o Safari actualizado; las medidas y revisiones sí funcionan.'}
 }</script></body></html>
